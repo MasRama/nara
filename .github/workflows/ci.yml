@@ -60,6 +60,10 @@ jobs:
         if: github.event_name == 'push'
         run: npm run check:frontend && npm test
 
+      - name: Heavy tests
+        if: github.event_name == 'push'
+        run: npm run test:heavy
+
       - name: Build production app
         if: github.event_name == 'push'
         run: npm run build
