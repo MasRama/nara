@@ -50,7 +50,6 @@
     "@hono/node-server": "^2.1.8",
     "@tailwindcss/vite": "^4.3.3",
     "better-sqlite3": "^12.4.1",
-    "dotenv": "^16.4.5",
     "hono": "^4.13.18",
     "pino": "^10.3.1",
     "pino-pretty": "^13.1.2",

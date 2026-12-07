@@ -141,7 +141,7 @@ describe('production startup failures', () => {
 
   it('exits non-zero and names APP_URL when it is blank in production', async () => {
     // Blank exercises the same `required in production` guard as absent:
-    // dotenv never overrides an explicitly set variable, so '' stays ''
+    // Loading .env never overrides an explicitly set variable, so '' stays ''
     // regardless of local .env files, and parseEnv treats it as missing.
     const port = await findFreePort();
     const { child, output } = spawnProduction(npmCommand, ['start'], projectRoot, productionEnv(port, { APP_URL: '' }));

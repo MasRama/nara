@@ -19,7 +19,7 @@ describe('packed CLI runtime boundary', () => {
       const prefix = path.join(root, 'prefix');
       await runCommand(npmCommand, ['install', '--prefix', prefix, tarball], root);
       const stubModules = path.join(root, 'stub_modules');
-      for (const name of ['better-sqlite3', 'dotenv', 'zod']) writeExplodingStub(stubModules, name);
+      for (const name of ['better-sqlite3', 'zod']) writeExplodingStub(stubModules, name);
       const nara = process.platform === 'win32'
         ? (['node', path.join(prefix, 'node_modules', '@nara-web', 'cli', 'dist', 'index.js')] as const)
         : ([path.join(prefix, 'node_modules', '.bin', 'nara')] as const);

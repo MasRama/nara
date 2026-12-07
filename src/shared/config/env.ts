@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import dotenv from 'dotenv';
 import { z } from 'zod';
 
 import { DATABASE, LOGGING, RATE_LIMIT, SECURITY, SERVER } from './constants';
@@ -66,15 +65,17 @@ export function parseEnv(input: NodeJS.ProcessEnv): Env {
   };
 }
 
+// Node's parser never overrides a variable already set in the environment.
 function loadEnvFile(): void {
   const productionPath = join(process.cwd(), '.env.production');
   if (existsSync(productionPath)) {
-    dotenv.config({ path: productionPath });
+    process.loadEnvFile(productionPath);
     process.env.NODE_ENV = 'production';
     return;
   }
 
-  dotenv.config({ path: join(process.cwd(), '.env') });
+  const developmentPath = join(process.cwd(), '.env');
+  if (existsSync(developmentPath)) process.loadEnvFile(developmentPath);
   process.env.NODE_ENV ??= 'development';
 }
 
