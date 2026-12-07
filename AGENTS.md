@@ -55,7 +55,7 @@ node build/src/cli/index.js inspect <feature> --json
 node build/src/cli/index.js impact <feature> --json    # dependents before contract changes
 ```
 
-(Or `npx ts-node -r tsconfig-paths/register src/cli/index.ts <command>` without a build.)
+(Or `npm run nara -- <command>` without a build.)
 
 ## Verify
 

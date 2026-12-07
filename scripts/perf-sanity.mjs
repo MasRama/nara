@@ -16,7 +16,6 @@ import os from 'node:os';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const projectRoot = process.cwd();
 
 const STARTUP_SAMPLES = 5;
@@ -186,8 +185,8 @@ async function measureDoctor() {
   for (let i = 0; i < DOCTOR_SAMPLES; i += 1) {
     const started = performance.now();
     await execFileAsync(
-      npmCommand,
-      ['exec', '--no', '--', 'ts-node', '-r', 'tsconfig-paths/register', 'src/cli/index.ts', 'doctor'],
+      process.execPath,
+      ['--import', 'tsx', 'src/cli/index.ts', 'doctor'],
       { cwd: projectRoot, timeout: DOCTOR_TIMEOUT_MS },
     );
     samples.push(performance.now() - started);
@@ -196,20 +195,20 @@ async function measureDoctor() {
 }
 
 async function measureDiscovery() {
-  // One ts-node process runs repeated discovery iterations so the numbers
+  // One process runs repeated discovery iterations so the numbers
   // reflect the engine, not interpreter startup (doctor covers process time).
   const probe = `
 const { discoverFeatures } = require('./src/cli/architecture/discover-features.ts');
 const { discoverFeatureDependencies } = require('./src/cli/architecture/discover-dependencies.ts');
-const time = (fn: (root?: string) => unknown, n: number) => {
-  const samples: number[] = [];
+const time = (fn, n) => {
+  const samples = [];
   for (let i = 0; i < n; i += 1) {
     const started = performance.now();
     fn(process.cwd());
     samples.push(performance.now() - started);
   }
   samples.sort((a, b) => a - b);
-  const pct = (p: number) => samples[Math.min(samples.length - 1, Math.ceil((p / 100) * samples.length) - 1)];
+  const pct = (p) => samples[Math.min(samples.length - 1, Math.ceil((p / 100) * samples.length) - 1)];
   return { count: samples.length, min: samples[0], median: pct(50), p95: pct(95), max: samples[samples.length - 1] };
 };
 console.log(JSON.stringify({
@@ -218,8 +217,8 @@ console.log(JSON.stringify({
 }));
 `;
   const { stdout } = await execFileAsync(
-    npmCommand,
-    ['exec', '--no', '--', 'ts-node', '-r', 'tsconfig-paths/register', '-e', probe],
+    process.execPath,
+    ['--import', 'tsx', '-e', probe],
     { cwd: projectRoot, timeout: DOCTOR_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
   );
   const parsed = JSON.parse(stdout.trim().slice(stdout.trim().lastIndexOf('\n') + 1));

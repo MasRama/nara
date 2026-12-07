@@ -10,6 +10,6 @@ describe('build script', () => {
     const manifest = JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf-8')) as {
       scripts: Record<string, string>;
     };
-    expect(manifest.scripts.build.split('&&')[0].trim()).toBe('node -r ts-node/register scripts/clean-build.ts');
+    expect(manifest.scripts.build.split('&&')[0].trim()).toBe('node --import tsx scripts/clean-build.ts');
   });
 });

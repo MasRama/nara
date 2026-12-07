@@ -22,7 +22,7 @@ describe('admin bootstrap', () => {
 
     const result = spawnSync(
       process.execPath,
-      ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register', 'scripts/bootstrap-admin.ts'],
+      ['--import', 'tsx', 'scripts/bootstrap-admin.ts'],
       {
         cwd: process.cwd(),
         encoding: 'utf8',
@@ -72,7 +72,7 @@ describe('admin bootstrap', () => {
 
     const first = spawnSync(
       process.execPath,
-      ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register', 'scripts/setup.ts'],
+      ['--import', 'tsx', 'scripts/setup.ts'],
       { cwd: process.cwd(), encoding: 'utf8', env },
     );
     expect(first.status, first.stderr).toBe(0);
@@ -106,7 +106,7 @@ describe('admin bootstrap', () => {
 
     const second = spawnSync(
       process.execPath,
-      ['-r', 'ts-node/register', '-r', 'tsconfig-paths/register', 'scripts/setup.ts'],
+      ['--import', 'tsx', 'scripts/setup.ts'],
       { cwd: process.cwd(), encoding: 'utf8', env },
     );
     expect(second.status, second.stderr).toBe(0);
