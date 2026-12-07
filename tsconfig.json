@@ -28,6 +28,9 @@
       "@shared/*": ["src/shared/*"]
     }
   },
+  "ts-node": {
+    "transpileOnly": true
+  },
   "include": [
     "./*.ts",
     "src/**/*.ts"

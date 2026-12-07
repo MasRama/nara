@@ -40,7 +40,7 @@
     "lint": "tsc --noEmit",
     "check:frontend": "vue-tsc --noEmit -p tsconfig.frontend.json",
     "nara": "ts-node -r tsconfig-paths/register src/cli/index.ts",
-    "architecture:doctor": "npx ts-node -r tsconfig-paths/register src/cli/index.ts doctor",
+    "architecture:doctor": "ts-node -r tsconfig-paths/register src/cli/index.ts doctor",
     "architecture:doctor:build": "node build/src/cli/index.js doctor",
     "check:fast": "npm run check:frontend && npm run test:fast && npm run build && npm run architecture:doctor:build",
     "check": "npm run lint && npm run check:frontend && npm test && npm run architecture:doctor"
