@@ -121,22 +121,24 @@ architecture validation. The fast gate also produces the production build, so
 the server TypeScript compilation is not repeated separately in pull-request CI.
 CI uses this path for pull requests so small changes receive feedback quickly.
 
-The canonical full repository gate remains:
+The canonical local gate is:
 
 ```bash
 npm run check
 ```
 
-It includes the process-heavy database lifecycle, build-artifact,
-bootstrap-admin, and executable-transition suites. Run it when changing those
-areas, before release work, or whenever you need the full local signal. After a
-pull request merges, `main` CI runs this full gate automatically.
-
-You can also run only the slow lifecycle group with:
+It runs the fast and integration Vitest projects on a third of your CPU cores,
+so it does not pin the machine. The process-heavy suites (database lifecycle,
+bootstrap-admin, executable transition) spawn real processes and builds, so they
+run on their own:
 
 ```bash
 npm run test:heavy
 ```
+
+Run them when changing those areas or before release work. `main` CI and
+`npm run validate:release` always run them. Pass `--maxWorkers=<n>` to Vitest
+to choose a different worker count.
 
 Integration-heavy tests that exercise real Git repositories, Vite topology,
 frontend build smoke, transition history, and the extended browser workflow are
@@ -145,9 +147,6 @@ grouped separately:
 ```bash
 npm run test:integration
 ```
-
-The full `npm test` / `npm run check` path still runs every project: fast,
-integration, and heavy.
 
 When running focused commands instead of `npm run check:fast`, also run a
 production build when the change can affect runtime code, frontend assets,

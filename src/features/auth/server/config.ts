@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readFeatureEnv } from '../../../shared/config';
+import { env, readFeatureEnv } from '../../../shared/config';
 
 const environment = readFeatureEnv('auth', {
   AUTH_LOCKOUT_ATTEMPTS: z.coerce.number().int().positive().default(5),
@@ -18,6 +18,11 @@ export const AUTH = {
   /** Failed sign-ins per normalized email or per IP before that dimension locks. */
   LOCKOUT_ATTEMPTS: environment.AUTH_LOCKOUT_ATTEMPTS,
   LOCKOUT_WINDOW_MS: environment.AUTH_LOCKOUT_WINDOW_MS,
+  /**
+   * PBKDF2-SHA512 rounds per password. The test suite hashes a few hundred
+   * passwords, so it uses a cheap count; every other environment pays full cost.
+   */
+  PASSWORD_ITERATIONS: env.NODE_ENV === 'test' ? 1_000 : 100_000,
 } as const;
 
 /** How often the application should remove expired sessions. */

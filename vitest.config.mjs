@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import vue from '@vitejs/plugin-vue';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const r = (p) => path.resolve(fileURLToPath(new URL('.', import.meta.url)), p);
@@ -8,6 +9,11 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     globals: true,
+    // Vitest defaults to one worker per core less one, which pins a laptop at
+    // 100% for the whole run. A third of the cores finishes almost as fast and
+    // spends less CPU in total; CI runners keep the default. `--maxWorkers`
+    // still overrides this.
+    maxWorkers: process.env.CI ? undefined : Math.max(2, Math.floor(os.availableParallelism() / 3)),
     projects: [
       {
         extends: true,
@@ -29,6 +35,7 @@ export default defineConfig({
           name: 'pure',
           environment: 'node',
           include: [
+            'tests/v3/build-script.test.ts',
             'tests/v3/cli-failure-paths.test.ts',
             'tests/v3/config.test.ts',
             'tests/v3/errors.test.ts',
@@ -54,7 +61,7 @@ export default defineConfig({
           ],
           exclude: [
             'tests/v3/bootstrap-admin.test.ts',
-            'tests/v3/build-artifacts.test.ts',
+            'tests/v3/build-script.test.ts',
             'tests/v3/cli-failure-paths.test.ts',
             'tests/v3/config.test.ts',
             'tests/v3/database-lifecycle.test.ts',
@@ -125,7 +132,6 @@ export default defineConfig({
           setupFiles: ['tests/v3/setup.ts'],
           include: [
             'tests/v3/bootstrap-admin.test.ts',
-            'tests/v3/build-artifacts.test.ts',
             'tests/v3/database-lifecycle.test.ts',
             'src/cli/evolution/transition-executable.test.ts',
           ],
