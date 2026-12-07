@@ -176,9 +176,9 @@ import { getCurrentUser } from '@/features/auth';
 Deep cross-feature imports such as `@/features/users/server/repository` are
 invalid and detected by `nara doctor`.
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) and
-[`docs/feature-model.md`](./docs/feature-model.md) for the full ownership and
-composition rules.
+`npm run check` enforces these rules: `nara doctor` for boundaries and
+cycles, plus tests for route guards, refusal codes, SQL ownership, and the
+locked stack.
 
 ## CLI
 
@@ -228,8 +228,8 @@ application-owned bindings where needed. There is no runtime plugin registry or
 DI container. Users is the substantial assembly proof and can bind to the
 reference Auth capability or another compatible provider.
 
-Package shape and prerequisites are documented in
-[`docs/feature-format.md`](./docs/feature-format.md).
+Package shape and prerequisites are covered in
+[`docs/cli.md`](./docs/cli.md#nara-add-feature).
 
 ## Repository map
 
@@ -357,9 +357,6 @@ used by release validation.
 
 ## Documentation
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — current architecture authority
-- [`docs/feature-model.md`](./docs/feature-model.md) — Feature ownership and boundaries
-- [`docs/feature-format.md`](./docs/feature-format.md) — installable Feature format
 - [`docs/auth.md`](./docs/auth.md) — registration, roles, your own sign-in pages, limits
 - [`docs/cli.md`](./docs/cli.md) — CLI reference
 - [`docs/database-lifecycle.md`](./docs/database-lifecycle.md) — SQLite lifecycle
