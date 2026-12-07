@@ -13,7 +13,6 @@ import {
 } from './repository';
 import { sessionEnded, sessionsChanged } from './live';
 
-const ITERATIONS = 100_000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const SALT_LENGTH = 16;
@@ -22,7 +21,7 @@ const DUMMY_HASH = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6:' + '0'.repeat(128);
 
 function derivePassword(password: string, salt: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    pbkdf2(password, salt, ITERATIONS, KEY_LENGTH, DIGEST, (error, derivedKey) => {
+    pbkdf2(password, salt, AUTH.PASSWORD_ITERATIONS, KEY_LENGTH, DIGEST, (error, derivedKey) => {
       if (error) reject(error);
       else resolve(derivedKey);
     });
