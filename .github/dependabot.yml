@@ -24,6 +24,12 @@ updates:
       # A new TypeScript major waits for vue-tsc to support it.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # better-sqlite3 13 runs node-gyp on Windows under npm ci even with a
+      # prebuilt binary (WiseLibs/better-sqlite3#1516); stay on 12 until fixed.
+      - dependency-name: better-sqlite3
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/better-sqlite3"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
