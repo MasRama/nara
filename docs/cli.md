@@ -84,8 +84,7 @@ candidate must prove its assembly facts (`inspect`/`context` show the
 binding import and the route) with no newly introduced `doctor`
 diagnostic, and only then is anything applied. Existing diagnostics in the
 project baseline are tolerated. Later `nara evolve` advances Feature-owned
-source while leaving application bindings untouched. See
-[`feature-format.md`](./feature-format.md).
+source while leaving application bindings untouched..
 
 ### Explicit prerequisites
 
