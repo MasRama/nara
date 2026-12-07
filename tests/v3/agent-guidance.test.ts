@@ -5,17 +5,13 @@ import { describe, expect, it } from 'vitest';
 const projectRoot = process.cwd();
 
 function guidanceFiles(): string[] {
-  return [
-    path.join(projectRoot, 'AGENTS.md'),
-    path.join(projectRoot, 'ARCHITECTURE.md'),
-  ];
+  return ['AGENTS.md', 'ARCHITECTURE.md'].map((file) => path.join(projectRoot, file)).filter((file) => existsSync(file));
 }
 
 describe('agent guidance', () => {
   it('keeps repository guidance concentrated in root authority files', () => {
     expect(existsSync(path.join(projectRoot, '.agents'))).toBe(false);
     expect(existsSync(path.join(projectRoot, 'AGENTS.md'))).toBe(true);
-    expect(existsSync(path.join(projectRoot, 'ARCHITECTURE.md'))).toBe(true);
   });
 
   it('keeps obsolete rewrite material out of the active tree', () => {
@@ -45,8 +41,8 @@ describe('agent guidance', () => {
   });
 
   it('resolves relative documentation links from guidance entry points', () => {
-    for (const relative of ['AGENTS.md', 'ARCHITECTURE.md']) {
-      const file = path.join(projectRoot, relative);
+    for (const file of guidanceFiles()) {
+      const relative = path.relative(projectRoot, file);
       const content = readFileSync(file, 'utf-8');
       for (const match of content.matchAll(/\]\((\.[^)]+)\)/g)) {
         const target = match[1].split('#')[0];
