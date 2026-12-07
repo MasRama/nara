@@ -1,8 +1,10 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,6 +15,8 @@ import { optimizeDatabase } from '../../src/shared/database/sqlite';
 type TestDatabase = Database.Database;
 
 const execFileAsync = promisify(execFile);
+// Some commands run from a temporary directory, so load tsx by absolute URL.
+const TSX = ['--import', pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href];
 const temporaryDirectories: string[] = [];
 
 function temporaryRoot(): string {
@@ -69,10 +73,7 @@ function startApplication(databaseFile: string, port: number): ChildProcess & { 
   const child = spawn(
     process.execPath,
     [
-      '-r',
-      path.resolve('node_modules/ts-node/register'),
-      '-r',
-      path.resolve('node_modules/tsconfig-paths/register'),
+      ...TSX,
       '-e',
       "const { startServer } = require('./src/app/server'); const server = startServer(Number(process.env.NARA_TEST_PORT)); process.once('SIGTERM', () => server.close());",
     ],
@@ -80,9 +81,6 @@ function startApplication(databaseFile: string, port: number): ChildProcess & { 
       cwd: process.cwd(),
       env: {
         ...process.env,
-        // Type checking belongs to `npm run lint`; checking the whole app on
-        // every boot here only makes readiness race the deadline under load.
-        TS_NODE_TRANSPILE_ONLY: 'true',
         NODE_ENV: 'development',
         APP_URL: `http://127.0.0.1:${port}`,
         DB_FILE: databaseFile,
@@ -154,10 +152,7 @@ process.stdout.write('MIGRATION_DURATION_MS:' + (Date.now() - startedAt) + '\\n'
   const child = spawn(
     process.execPath,
     [
-      '-r',
-      path.resolve('node_modules/ts-node/register'),
-      '-r',
-      path.resolve('node_modules/tsconfig-paths/register'),
+      ...TSX,
       '-e',
       script,
     ],
@@ -165,7 +160,6 @@ process.stdout.write('MIGRATION_DURATION_MS:' + (Date.now() - startedAt) + '\\n'
       cwd: process.cwd(),
       env: {
         ...process.env,
-        TS_NODE_TRANSPILE_ONLY: 'true',
         NODE_ENV: 'development',
         APP_URL: 'http://127.0.0.1:5555',
         DB_FILE: databaseFile,
@@ -438,7 +432,7 @@ describe('canonical SQLite migration lifecycle', () => {
     failingDatabase.exec('CREATE TABLE users (id TEXT PRIMARY KEY);');
     failingDatabase.close();
     const failingChild = startApplication(failingDatabaseFile, await freePort());
-    // Full-app ts-node boot under parallel-suite load can exceed the
+    // Full-app TypeScript boot under parallel-suite load can exceed the
     // default exit wait; the property under test is the abort itself
     // (non-zero exit naming the cause), not boot speed.
     const exitCode = await waitForExit(failingChild, 25_000);
@@ -519,16 +513,16 @@ describe('canonical SQLite migration lifecycle', () => {
     const command = path.resolve('scripts/database.ts');
     const { stdout } = await execFileAsync(
       process.execPath,
-      ['-r', path.resolve('node_modules/ts-node/register'), '-r', path.resolve('node_modules/tsconfig-paths/register'), command, 'db:backup'],
+      [
+      ...TSX,
+      command, 'db:backup'],
       {
         cwd: root,
         env: {
           ...process.env,
-          TS_NODE_TRANSPILE_ONLY: 'true',
           NODE_ENV: 'development',
           APP_URL: 'http://127.0.0.1:5555',
           DB_FILE: databaseFile,
-          TS_NODE_PROJECT: path.resolve('tsconfig.json'),
         },
       },
     );
@@ -552,16 +546,16 @@ describe('canonical SQLite migration lifecycle', () => {
     const command = path.resolve('scripts/database.ts');
     const { stdout } = await execFileAsync(
       process.execPath,
-      ['-r', path.resolve('node_modules/ts-node/register'), '-r', path.resolve('node_modules/tsconfig-paths/register'), command, 'db:check'],
+      [
+      ...TSX,
+      command, 'db:check'],
       {
         cwd: root,
         env: {
           ...process.env,
-          TS_NODE_TRANSPILE_ONLY: 'true',
           NODE_ENV: 'development',
           APP_URL: 'http://127.0.0.1:5555',
           DB_FILE: databaseFile,
-          TS_NODE_PROJECT: path.resolve('tsconfig.json'),
         },
       },
     );
@@ -574,11 +568,9 @@ describe('canonical SQLite migration lifecycle', () => {
     const command = path.resolve('scripts/database.ts');
     const environment = {
       ...process.env,
-      TS_NODE_TRANSPILE_ONLY: 'true',
       NODE_ENV: 'development',
       APP_URL: 'http://127.0.0.1:5555',
       DB_FILE: missingDatabase,
-      TS_NODE_PROJECT: path.resolve('tsconfig.json'),
     };
 
     for (const operation of ['db:backup', 'db:check']) {
@@ -587,11 +579,8 @@ describe('canonical SQLite migration lifecycle', () => {
         await execFileAsync(
           process.execPath,
           [
-            '-r',
-            path.resolve('node_modules/ts-node/register'),
-            '-r',
-            path.resolve('node_modules/tsconfig-paths/register'),
-            command,
+      ...TSX,
+      command,
             operation,
           ],
           { cwd: root, env: environment },

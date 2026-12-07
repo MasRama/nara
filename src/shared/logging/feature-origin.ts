@@ -1,4 +1,4 @@
-// A stack frame inside a Feature directory, in source (ts-node, Vitest) or tsc
+// A stack frame inside a Feature directory, in source (tsx, Vitest) or tsc
 // output (build/src/features/...).
 const FEATURE_FRAME_PATTERN = /[\\/]src[\\/]features[\\/]([a-z0-9]+(?:-[a-z0-9]+)*)[\\/]/;
 

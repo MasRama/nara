@@ -8,7 +8,7 @@ executable. After the first registry publication, the `npx @nara-web/cli ...`
 examples below are the canonical entry point. Inside a Nara project, run the CLI from the project's own local installation when available. From the reference repository checkout, the equivalent source command is:
 
 ```bash
-npx ts-node -r tsconfig-paths/register src/cli/index.ts <command>
+npm run nara -- <command>
 ```
 
 Run `nara --help` for the command list and `-h`/`--help` for command-specific usage.
