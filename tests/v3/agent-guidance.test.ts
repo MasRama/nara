@@ -61,7 +61,9 @@ describe('agent guidance', () => {
   });
 
   it('resolves every relative link in the documentation', () => {
-    for (const file of documentationFiles()) {
+    // The package README links files that stage:package copies beside it.
+    const repositoryDocs = documentationFiles().filter((file) => !file.startsWith(path.join(projectRoot, 'packages')));
+    for (const file of repositoryDocs) {
       const relative = path.relative(projectRoot, file);
       const content = readFileSync(file, 'utf-8');
       for (const match of content.matchAll(/\]\((\.{1,2}\/[^)\s]+)\)/g)) {
