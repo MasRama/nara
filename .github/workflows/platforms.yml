@@ -1,0 +1,60 @@
+name: Platforms
+
+# The Linux CI job cannot tell whether the lockfile carries the native builds
+# (rolldown, sharp, Tailwind, better-sqlite3) macOS and Windows need, or whether
+# build and setup scripts work there. Pull requests run this only when they
+# touch what these steps depend on; every push to main runs it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - .npmrc
+      - tsconfig*.json
+      - vite.config.mjs
+      - scripts/**
+      - src/shared/config/**
+      - src/shared/database/**
+      - src/features/*/server/migrations/**
+      - src/features/*/server/seeds/**
+      - .github/workflows/platforms.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  platforms:
+    name: Install, build and set up (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build production app
+        run: npm run build
+
+      - name: Create the database and first administrator
+        run: npm run setup
