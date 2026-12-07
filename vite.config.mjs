@@ -2,14 +2,15 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import devServer, { defaultOptions } from '@hono/vite-dev-server';
-import 'dotenv/config';
 import { resolve } from 'path';
-import { readdirSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+if (existsSync('.env')) process.loadEnvFile('.env');
+
 const files = readdirSync('resources').filter((file) => file.endsWith('.html'));
 const input = {};
 
