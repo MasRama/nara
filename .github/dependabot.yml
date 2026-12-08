@@ -32,4 +32,8 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       npm:
+        applies-to: version-updates
+        patterns: ["*"]
+      npm-security:
+        applies-to: security-updates
         patterns: ["*"]
