@@ -41,6 +41,28 @@ describe('auth account directory', () => {
     expect(clamped.data).toHaveLength(2);
   });
 
+  it('lists every account newest first without a search', () => {
+    const older = createAccount({ id: randomUUID(), name: 'Older', email: uniqueEmail(), passwordHash: 'hash' });
+    getDatabase().prepare('UPDATE users SET created_at = created_at - 60000 WHERE id = ?').run(older.id);
+    const newest = createAccount({ id: randomUUID(), name: 'Newest', email: uniqueEmail(), passwordHash: 'hash' });
+
+    const { total } = getDatabase().prepare('SELECT COUNT(*) AS total FROM users').get() as { total: number };
+    const page = listAccounts(1, 100);
+    expect(page.total).toBe(total);
+    expect(page.data[0]?.id).toBe(newest.id);
+    const ids = page.data.map((row) => row.id);
+    expect(ids.indexOf(newest.id)).toBeLessThan(ids.indexOf(older.id));
+  });
+
+  it('reads the newest accounts from an index instead of sorting the whole table', () => {
+    const plan = getDatabase()
+      .prepare('EXPLAIN QUERY PLAN SELECT id FROM users ORDER BY created_at DESC LIMIT 10')
+      .all() as Array<{ detail: string }>;
+    const details = plan.map((step) => step.detail).join(' | ');
+    expect(details).toContain('USING INDEX');
+    expect(details).not.toContain('TEMP B-TREE');
+  });
+
 
   it('treats SQL LIKE wildcards literally and bounds extreme pages', () => {
     const marker = randomUUID().slice(0, 8);
