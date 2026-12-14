@@ -30,7 +30,7 @@ interface Stage {
 
 const repositoryUrl = 'https://github.com/MasRama/nara';
 const docsUrl = `${repositoryUrl}#readme`;
-const architectureUrl = `${repositoryUrl}/blob/main/ARCHITECTURE.md`;
+const architectureUrl = `${repositoryUrl}#core-model`;
 const cliUrl = `${repositoryUrl}/blob/main/docs/cli.md`;
 const cloneCommand = 'git clone https://github.com/MasRama/nara.git';
 const currentYear = new Date().getFullYear();

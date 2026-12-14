@@ -59,10 +59,10 @@ npm run dev
 
 ## Architecture expectations
 
-Before changing implementation structure, read:
-
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md);
-- [`docs/feature-model.md`](./docs/feature-model.md).
+`npm run check` enforces the architecture: `nara doctor` checks Feature
+boundaries, browser/server separation, and cycles, and the test suite checks
+route guards, refusal codes, SQL ownership, and the locked stack.
+[`AGENTS.md`](./AGENTS.md) lists the judgment calls the checks cannot make.
 
 The important defaults are:
 
