@@ -90,17 +90,17 @@ export function listAccounts(page: number, limit: number, search = ''): AccountL
   // A LIKE '%%' filter matches every row but still makes SQLite test each
   // one, so an unfiltered listing leaves it out and reads the index alone.
   const pattern = `%${escapeLikeLiteral(search)}%`;
-  const filter = search ? "WHERE name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'" : '';
+  const clause = search ? "WHERE name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'" : '';
   const filterValues = search ? [pattern, pattern] : [];
   const database = getDatabase();
   const count = database
-    .prepare(`SELECT COUNT(*) AS count FROM users ${filter}`)
+    .prepare(`SELECT COUNT(*) AS count FROM users ${clause}`)
     .get(...filterValues) as { count: number };
   const data = database
     .prepare(
       `SELECT id, name, email, avatar, revision
        FROM users
-       ${filter}
+       ${clause}
        ORDER BY created_at DESC
        LIMIT ? OFFSET ?`,
     )
