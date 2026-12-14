@@ -87,20 +87,24 @@ export function findAccountById(userId: string): AccountRecord | undefined {
 export function listAccounts(page: number, limit: number, search = ''): AccountList {
   const normalizedPage = boundedInteger(page, 1, 1, MAX_PAGE);
   const normalizedLimit = boundedInteger(limit, 10, 1, MAX_PAGE_SIZE);
+  // A LIKE '%%' filter matches every row but still makes SQLite test each
+  // one, so an unfiltered listing leaves it out and reads the index alone.
   const pattern = `%${escapeLikeLiteral(search)}%`;
+  const filter = search ? "WHERE name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'" : '';
+  const filterValues = search ? [pattern, pattern] : [];
   const database = getDatabase();
   const count = database
-    .prepare("SELECT COUNT(*) AS count FROM users WHERE name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'")
-    .get(pattern, pattern) as { count: number };
+    .prepare(`SELECT COUNT(*) AS count FROM users ${filter}`)
+    .get(...filterValues) as { count: number };
   const data = database
     .prepare(
       `SELECT id, name, email, avatar, revision
        FROM users
-       WHERE name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'
+       ${filter}
        ORDER BY created_at DESC
        LIMIT ? OFFSET ?`,
     )
-    .all(pattern, pattern, normalizedLimit, (normalizedPage - 1) * normalizedLimit) as AccountRecord[];
+    .all(...filterValues, normalizedLimit, (normalizedPage - 1) * normalizedLimit) as AccountRecord[];
   return { data, total: count.count };
 }
 
