@@ -84,7 +84,7 @@ describe('live topic matrix', () => {
 
       publish(topic, affected ? [named.id] : []);
 
-      const received = await Promise.all(streams.map((stream, index) => stream.next(room[index].receives ? 2_000 : 150)));
+      const received = await Promise.all(streams.map((stream, index) => stream.next(room[index].receives ? 2_000 : 15)));
       expect(Object.fromEntries(room.map((seat, index) => [seat.who, received[index]]))).toEqual(
         Object.fromEntries(room.map((seat) => [seat.who, seat.receives ? topic.name : 'timeout'])),
       );

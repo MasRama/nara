@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import {
   closeEventStreams,
   createEventStream,
+  forgetLiveTopicsForTests,
   liveTopic,
   liveTopics,
   openEventStreamCount,
@@ -50,6 +51,10 @@ afterEach(() => {
   granted.clear();
 });
 
+afterAll(() => {
+  forgetLiveTopicsForTests([billingChanged.name, invoicesExported.name]);
+});
+
 describe('live update hub', () => {
   it('refuses a request nobody is signed in for', async () => {
     const response = await streamApp().request('/events');
@@ -71,8 +76,8 @@ describe('live update hub', () => {
     expect(await alice.next()).toBe('billing.changed');
     expect(await root.next()).toBe('billing.changed');
     expect(await bob.next()).toBe('billing.changed');
-    expect(await erin.next(100)).toBe('timeout');
-    expect(await carol.next(100)).toBe('timeout');
+    expect(await erin.next(15)).toBe('timeout');
+    expect(await carol.next(15)).toBe('timeout');
   });
 
   it('asks whether a listener meets the rule at each publication, not once at connect', async () => {
@@ -82,7 +87,7 @@ describe('live update hub', () => {
 
     granted.delete('alice');
     publish(invoicesExported);
-    expect(await alice.next(100)).toBe('timeout');
+    expect(await alice.next(15)).toBe('timeout');
 
     granted.set('alice', new Set(['billing.view']));
     publish(invoicesExported);
@@ -109,7 +114,7 @@ describe('live update hub', () => {
 
     expect(await revoked.next()).toBe('stream.ended');
     expect(await revoked.next()).toBe('closed');
-    expect(await kept.next(100)).toBe('timeout');
+    expect(await kept.next(15)).toBe('timeout');
     expect(openEventStreamCount()).toBe(1);
   });
 

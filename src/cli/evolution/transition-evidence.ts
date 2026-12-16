@@ -46,6 +46,140 @@ function stageSrcCandidate(root: string, feature: string, candidate: ReadonlyMap
   }
 }
 
+interface ExecJob {
+  kind: string;
+  command: string;
+  args: string[];
+  shell?: boolean;
+}
+
+interface ExecJobOutcome {
+  kind: string;
+  status: 'pass' | 'fail' | 'missing';
+  output: string;
+}
+
+const PARALLEL_EXEC_RUNNER = `
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const payload = JSON.parse(fs.readFileSync(0, 'utf8'));
+function runOne(job) {
+  return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const done = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    const child = spawn(job.command, job.args, {
+      cwd: payload.cwd,
+      shell: Boolean(job.shell),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+      done({ kind: job.kind, status: 'fail', output: (stdout + '\\n' + stderr + '\\nTimed out').trim().slice(0, 2000) });
+    }, payload.timeoutMs);
+    timer.unref?.();
+    child.stdout?.on('data', (chunk) => { if (stdout.length < 4096) stdout += chunk.toString(); });
+    child.stderr?.on('data', (chunk) => { if (stderr.length < 4096) stderr += chunk.toString(); });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      const message = error && error.message ? String(error.message) : String(error);
+      const missing = error && error.code === 'ENOENT' || message.includes('ENOENT') || message.includes('not found');
+      done({ kind: job.kind, status: missing ? 'missing' : 'fail', output: message.slice(0, 2000) });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        done({ kind: job.kind, status: 'pass', output: '' });
+        return;
+      }
+      const combined = (stdout + '\\n' + stderr).trim();
+      const missing = combined.includes('ENOENT') || combined.includes('not found');
+      done({ kind: job.kind, status: missing ? 'missing' : 'fail', output: combined.slice(0, 2000) });
+    });
+  });
+}
+Promise.all(payload.jobs.map(runOne)).then((results) => {
+  process.stdout.write(JSON.stringify(results));
+});
+`;
+
+function resolveBinCommand(cwd: string, bin: string, args: string[]): { command: string; args: string[]; shell?: boolean } {
+  const isWindows = process.platform === 'win32';
+  const localBin = path.join(cwd, 'node_modules', '.bin', isWindows ? `${bin}.cmd` : bin);
+  if (existsSync(localBin)) {
+    return { command: localBin, args, ...(isWindows ? { shell: true } : {}) };
+  }
+  return { command: isWindows ? 'npx.cmd' : 'npx', args: [bin, ...args], ...(isWindows ? { shell: true } : {}) };
+}
+
+function resolveNpmCommand(args: string[]): { command: string; args: string[]; shell?: boolean } {
+  const npmExecPath = process.env.npm_execpath;
+  if (npmExecPath && /\.[cm]?js$/i.test(npmExecPath)) {
+    return { command: process.execPath, args: [npmExecPath, ...args] };
+  }
+  const isWindows = process.platform === 'win32';
+  return { command: isWindows ? 'npm.cmd' : 'npm', args, ...(isWindows ? { shell: true } : {}) };
+}
+
+function outcomeToEvidence(outcome: ExecJobOutcome, candidateDigest: string): TransitionEvidence {
+  if (outcome.status === 'pass') {
+    return {
+      id: `evidence:${outcome.kind}`,
+      kind: outcome.kind,
+      status: 'pass',
+      detail: `${outcome.kind} passed in the staged candidate.`,
+      candidateDigest,
+    };
+  }
+  if (outcome.status === 'missing') {
+    return {
+      id: `evidence:${outcome.kind}`,
+      kind: outcome.kind,
+      status: 'missing',
+      detail: `${outcome.kind} could not run: required execution environment unavailable.`,
+      candidateDigest,
+      limitations: [`${outcome.kind} evidence is unavailable without the required toolchain.`],
+    };
+  }
+  return {
+    id: `evidence:${outcome.kind}`,
+    kind: outcome.kind,
+    status: 'fail',
+    detail:
+      outcome.output === ''
+        ? `${outcome.kind} failed in the staged candidate.`
+        : `${outcome.kind} failed in the staged candidate:\n${outcome.output}`,
+    candidateDigest,
+  };
+}
+
+function execEvidenceBatch(
+  jobs: ExecJob[],
+  candidateDigest: string,
+  cwd: string,
+  timeoutMs = 240_000,
+): TransitionEvidence[] {
+  if (jobs.length === 0) return [];
+  if (jobs.length === 1) {
+    const job = jobs[0]!;
+    return [execEvidence(job.kind, candidateDigest, job.command, job.args, cwd, timeoutMs, job.shell)];
+  }
+  const raw = execFileSync(process.execPath, ['-e', PARALLEL_EXEC_RUNNER], {
+    cwd,
+    input: JSON.stringify({ cwd, timeoutMs, jobs }),
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: timeoutMs + 10_000,
+  });
+  const outcomes = JSON.parse(raw) as ExecJobOutcome[];
+  return outcomes.map((outcome) => outcomeToEvidence(outcome, candidateDigest));
+}
+
 function execEvidence(
   kind: string,
   candidateDigest: string,
@@ -53,9 +187,10 @@ function execEvidence(
   args: string[],
   cwd: string,
   timeoutMs = 240_000,
+  shell = false,
 ): TransitionEvidence {
   try {
-    execFileSync(command, args, { cwd, stdio: 'pipe', timeout: timeoutMs });
+    execFileSync(command, args, { cwd, stdio: 'pipe', timeout: timeoutMs, shell });
     return { id: `evidence:${kind}`, kind, status: 'pass', detail: `${kind} passed in the staged candidate.`, candidateDigest };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -305,10 +440,11 @@ export function evaluateTransitionEvidence(context: EvidenceContext): Transition
         appCandidateRoot = undefined;
       }
     }
-    const runKind = (kind: string, command: string, args: string[]): TransitionEvidence => {
+    const pendingJobs: ExecJob[] = [];
+    const queueKind = (kind: string, spec: () => { command: string; args: string[]; shell?: boolean }): void => {
       const injected = context.injected?.[kind];
       if (injected) {
-        return {
+        evidence.push({
           id: `evidence:${kind}`,
           kind,
           status: injected.status,
@@ -317,23 +453,26 @@ export function evaluateTransitionEvidence(context: EvidenceContext): Transition
           ...(injected.status === 'missing' || injected.status === 'unsupported'
             ? { limitations: [`${kind} evidence is unavailable in this evaluation.`] }
             : {}),
-        };
+        });
+        return;
       }
       if (!appCandidateRoot) {
-        return {
+        evidence.push({
           id: `evidence:${kind}`,
           kind,
           status: 'unsupported',
           detail: `${kind} was not executed for this candidate revision.`,
           candidateDigest: digest,
           limitations: [`${kind} evidence was skipped for this evaluation.`],
-        };
+        });
+        return;
       }
-      return execEvidence(kind, digest, command, args, appCandidateRoot);
+      pendingJobs.push({ kind, ...spec() });
     };
-    evidence.push(runKind('typecheck', 'npx', ['tsc', '--noEmit']));
-    evidence.push(runKind('frontend-typecheck', 'npx', ['vue-tsc', '--noEmit', '-p', 'tsconfig.frontend.json']));
-    evidence.push(runKind('build', 'npm', ['run', 'build']));
+    const candidateDir = appCandidateRoot ?? context.root;
+    queueKind('typecheck', () => resolveBinCommand(candidateDir, 'tsc', ['--noEmit']));
+    queueKind('frontend-typecheck', () => resolveBinCommand(candidateDir, 'vue-tsc', ['--noEmit', '-p', 'tsconfig.frontend.json']));
+    queueKind('build', () => resolveNpmCommand(['run', 'build']));
     const checks = readTransitionChecks(context.root, context.feature);
     const tests = checks?.tests;
     if (context.injected?.['app-tests']) {
@@ -358,11 +497,16 @@ export function evaluateTransitionEvidence(context: EvidenceContext): Transition
         limitations: ['Application-owned behavioral evidence is unavailable.'],
       });
     } else if (tests && tests.length > 0) {
-      evidence.push(execEvidence('app-tests', digest, 'npx', ['vitest', 'run', ...tests], appCandidateRoot));
+      const vitestArgs = tests.length === 1 ? ['run', '--maxWorkers=1', ...tests] : ['run', ...tests];
+      pendingJobs.push({ kind: 'app-tests', ...resolveBinCommand(appCandidateRoot, 'vitest', vitestArgs) });
     } else {
-      evidence.push(
-        execEvidence('app-tests', digest, 'npx', ['vitest', 'run', `src/features/${context.feature}`], appCandidateRoot),
-      );
+      pendingJobs.push({
+        kind: 'app-tests',
+        ...resolveBinCommand(appCandidateRoot, 'vitest', ['run', `src/features/${context.feature}`]),
+      });
+    }
+    if (appCandidateRoot && pendingJobs.length > 0) {
+      evidence.push(...execEvidenceBatch(pendingJobs, digest, appCandidateRoot));
     }
   } finally {
     if (appCandidateRoot) rmSync(appCandidateRoot, { recursive: true, force: true });

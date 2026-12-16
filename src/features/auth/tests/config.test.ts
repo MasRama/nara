@@ -8,6 +8,7 @@ async function loadConfig() {
 describe('auth configuration', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.resetModules();
   });
 
   it('locks a sign-in dimension after 5 failures within 15 minutes unless configured', async () => {

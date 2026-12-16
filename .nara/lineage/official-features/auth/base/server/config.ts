@@ -22,7 +22,7 @@ export const AUTH = {
    * PBKDF2-SHA512 rounds per password. The test suite hashes a few hundred
    * passwords, so it uses a cheap count; every other environment pays full cost.
    */
-  PASSWORD_ITERATIONS: env.NODE_ENV === 'test' ? 1_000 : 100_000,
+  PASSWORD_ITERATIONS: env.NODE_ENV === 'test' ? 100 : 100_000,
 } as const;
 
 /** How often the application should remove expired sessions. */

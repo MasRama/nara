@@ -116,3 +116,8 @@ export function readFeatureEnv<Shape extends z.ZodRawShape>(
 export function environmentVariables(): ReadonlyMap<string, string> {
   return new Map(environmentOwners);
 }
+
+/** Deterministic test cleanup: removes test-only feature env declarations. */
+export function forgetFeatureEnvForTests(names: Iterable<string>): void {
+  for (const name of names) environmentOwners.delete(name);
+}

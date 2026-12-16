@@ -1,15 +1,23 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { runCli, type CliIO } from '../router';
 
 const fixtures: string[] = [];
+let gitTemplateDir: string | undefined;
 
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) {
     rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+afterAll(() => {
+  if (gitTemplateDir) {
+    rmSync(gitTemplateDir, { recursive: true, force: true });
+    gitTemplateDir = undefined;
   }
 });
 
@@ -29,18 +37,44 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 function initRepo(): string {
+  if (!gitTemplateDir) {
+    gitTemplateDir = mkdtempSync(path.join(os.tmpdir(), 'nara-diff-tpl-'));
+    git(gitTemplateDir, 'init', '--quiet');
+  }
   const directory = mkdtempSync(path.join(os.tmpdir(), 'nara-diff-cli-'));
   fixtures.push(directory);
-  git(directory, 'init');
-  git(directory, 'config', 'user.email', 'nara-diff@example.com');
-  git(directory, 'config', 'user.name', 'nara diff');
+  cpSync(path.join(gitTemplateDir, '.git'), path.join(directory, '.git'), { recursive: true });
   return directory;
+}
+
+function readHeadSha(cwd: string): string {
+  const head = readFileSync(path.join(cwd, '.git', 'HEAD'), 'utf8').trim();
+  if (head.startsWith('ref: ')) {
+    const refPath = path.join(cwd, '.git', head.slice(5).trim());
+    return readFileSync(refPath, 'utf8').trim();
+  }
+  return head;
 }
 
 function commitAll(cwd: string, message: string): string {
   git(cwd, 'add', '-A');
-  git(cwd, 'commit', '-m', message);
-  return git(cwd, 'rev-parse', 'HEAD');
+  git(
+    cwd,
+    '-c',
+    'user.email=nara-diff@example.com',
+    '-c',
+    'user.name=nara diff',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.fsync=none',
+    'commit',
+    '--quiet',
+    '--no-verify',
+    '-m',
+    message,
+  );
+  return readHeadSha(cwd);
 }
 
 function writeFeature(cwd: string, name: string, files: Record<string, string>): void {

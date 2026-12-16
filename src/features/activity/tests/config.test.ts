@@ -8,6 +8,7 @@ async function loadConfig() {
 describe('activity configuration', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.resetModules();
   });
 
   it('keeps activity for 365 days unless configured', async () => {
