@@ -10,7 +10,7 @@
   "packageManager": "npm@10.9.8",
   "scripts": {
     "dev": "vite",
-    "build": "node --import tsx scripts/clean-build.ts && vite build && tsc && tsc-alias -p tsconfig.json && node --import tsx scripts/copy-database-assets.ts",
+    "build": "node --import tsx scripts/clean-build.ts && node scripts/build.mjs",
     "start": "node build/server.js",
     "migrate": "node --import tsx scripts/database.ts migrate",
     "migrate:status": "node --import tsx scripts/database.ts migrate:status",
@@ -42,8 +42,8 @@
     "nara": "node --import tsx src/cli/index.ts",
     "architecture:doctor": "node --import tsx src/cli/index.ts doctor",
     "architecture:doctor:build": "node build/src/cli/index.js doctor",
-    "check:fast": "npm run check:frontend && npm run test:fast && npm run build && npm run architecture:doctor:build",
-    "check": "npm run lint && npm run check:frontend && npm test && npm run architecture:doctor"
+    "check:fast": "node scripts/run-parallel.mjs lint check:frontend test:fast && npm run build && npm run architecture:doctor:build",
+    "check": "node scripts/run-parallel.mjs lint check:frontend test architecture:doctor"
   },
   "author": "MasRama",
   "dependencies": {
