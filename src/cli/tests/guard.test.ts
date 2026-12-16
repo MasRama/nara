@@ -35,15 +35,28 @@ function git(cwd: string, ...args: string[]): string {
 function initRepo(): string {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'nara-guard-cli-'));
   fixtures.push(directory);
-  git(directory, 'init');
-  git(directory, 'config', 'user.email', 'nara-guard@example.com');
-  git(directory, 'config', 'user.name', 'nara guard');
+  git(directory, 'init', '--quiet');
   return directory;
 }
 
 function commitAll(cwd: string, message: string): string {
   git(cwd, 'add', '-A');
-  git(cwd, 'commit', '-m', message);
+  git(
+    cwd,
+    '-c',
+    'user.email=nara-guard@example.com',
+    '-c',
+    'user.name=nara guard',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.fsync=none',
+    'commit',
+    '--quiet',
+    '--no-verify',
+    '-m',
+    message,
+  );
   return git(cwd, 'rev-parse', 'HEAD');
 }
 

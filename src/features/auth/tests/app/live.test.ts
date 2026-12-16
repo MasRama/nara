@@ -76,7 +76,7 @@ async function listen(browser: Browser): Promise<EventReader> {
 }
 
 /** Every event that arrives until the stream stays quiet for `quietMs`. */
-async function drain(events: EventReader, quietMs = 150): Promise<string[]> {
+async function drain(events: EventReader, quietMs = 15): Promise<string[]> {
   const seen: string[] = [];
   for (let event = await events.next(quietMs); event !== 'timeout' && event !== 'closed'; event = await events.next(quietMs)) {
     seen.push(event);

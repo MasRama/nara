@@ -204,7 +204,7 @@ async function listen(app: Hono, cookie: string): Promise<EventReader> {
 }
 
 /** Every event that arrives until the stream stays quiet. */
-async function drain(events: EventReader, quietMs = 100): Promise<string[]> {
+async function drain(events: EventReader, quietMs = 15): Promise<string[]> {
   const received: string[] = [];
   for (let event = await events.next(quietMs); event !== 'timeout'; event = await events.next(quietMs)) received.push(event);
   return received;

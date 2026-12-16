@@ -141,10 +141,19 @@ async function click(selector: string): Promise<void> {
 }
 
 async function settle(): Promise<void> {
-  for (let round = 0; round < 12; round += 1) {
-    if (pending.size > 0) await Promise.allSettled([...pending]);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+  let idleRounds = 0;
+  for (let round = 0; round < 20; round += 1) {
+    const hadPending = pending.size > 0;
+    if (hadPending) await Promise.allSettled([...pending]);
     await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextTick();
+    if (!hadPending && pending.size === 0) {
+      idleRounds += 1;
+      if (idleRounds >= 2) break;
+    } else {
+      idleRounds = 0;
+    }
   }
 }
 

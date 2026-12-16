@@ -148,34 +148,39 @@ describe('Vue frontend shell', () => {
   });
 
   it('shows the import, diagnosis, and verified fix in the hero without a terminal pane', async () => {
-    await mountAt('/');
-    const hero = container.querySelector('.hero');
-    const editor = hero?.querySelector('.hero-review-code');
-    const buttons = [...hero!.querySelectorAll<HTMLButtonElement>('.hero-review-steps button')];
-    expect(buttons).toHaveLength(3);
-    expect(hero?.querySelector('.hero-terminal')).toBeNull();
-    expect(editor?.textContent).toContain('@/features/users/server/repository');
-    expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('1 issue found');
-    buttons[1]!.click();
-    await nextTick();
-    expect(editor?.textContent).toContain("@/features/users'");
-    expect(editor?.textContent).not.toContain('users/server/repository');
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
-    await nextTick();
-    expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('Use the public boundary.');
-    buttons[2]!.click();
-    await nextTick();
-    expect(buttons[2]!.getAttribute('aria-pressed')).toBe('true');
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
-    await nextTick();
-    expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('Architecture looks healthy.');
-    buttons[0]!.click();
-    await nextTick();
-    expect(editor?.textContent).toContain('users/server/repository');
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
-    await nextTick();
-    expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('BOUNDARY VIOLATION');
-    expect(container.querySelectorAll('.proof-item')).toHaveLength(4);
+    vi.useFakeTimers();
+    try {
+      await mountAt('/');
+      const hero = container.querySelector('.hero');
+      const editor = hero?.querySelector('.hero-review-code');
+      const buttons = [...hero!.querySelectorAll<HTMLButtonElement>('.hero-review-steps button')];
+      expect(buttons).toHaveLength(3);
+      expect(hero?.querySelector('.hero-terminal')).toBeNull();
+      expect(editor?.textContent).toContain('@/features/users/server/repository');
+      expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('1 issue found');
+      buttons[1]!.click();
+      await nextTick();
+      expect(editor?.textContent).toContain("@/features/users'");
+      expect(editor?.textContent).not.toContain('users/server/repository');
+      await vi.advanceTimersByTimeAsync(300);
+      await nextTick();
+      expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('Use the public boundary.');
+      buttons[2]!.click();
+      await nextTick();
+      expect(buttons[2]!.getAttribute('aria-pressed')).toBe('true');
+      await vi.advanceTimersByTimeAsync(300);
+      await nextTick();
+      expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('Architecture looks healthy.');
+      buttons[0]!.click();
+      await nextTick();
+      expect(editor?.textContent).toContain('users/server/repository');
+      await vi.advanceTimersByTimeAsync(300);
+      await nextTick();
+      expect(hero?.querySelector('.hero-review-diagnostic')?.textContent).toContain('BOUNDARY VIOLATION');
+      expect(container.querySelectorAll('.proof-item')).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('explains the feature model through a product example instead of floating architecture cards', async () => {
