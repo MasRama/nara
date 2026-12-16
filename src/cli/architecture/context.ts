@@ -1,10 +1,11 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { analyzeArchitecture, type DoctorIssue } from './doctor';
+import { discoverFeatureDependencies } from './discover-dependencies';
 import { discoverFeatures } from './discover-features';
+import { discoverFeatureIntegrations, type FeatureIntegrationFacts } from './discover-integrations';
 import { inspectFeature } from './inspect';
 import { inspectFeatureImpact } from './impact';
-import type { FeatureIntegrationFacts } from './discover-integrations';
 import type { BoundaryExportEvidenceByBoundary } from './discover-boundary-exports';
 import type { FeatureImportEvidence } from './discover-import-evidence';
 
@@ -157,16 +158,17 @@ function assembleContextPack(
   root: string,
   target: ArchitectureContextTarget,
 ): FeatureContextResult {
-  const inspection = inspectFeature(name, root);
+  const dependencies = discoverFeatureDependencies(root);
+  const integrations = discoverFeatureIntegrations(root, dependencies);
+  const inspection = inspectFeature(name, root, { dependencies, integrations });
   if (!inspection.ok) {
     return inspection;
   }
-  const impact = inspectFeatureImpact(name, root);
+  const impact = inspectFeatureImpact(name, root, dependencies);
   if (!impact.ok) {
     return impact;
   }
-  const discovery = discoverFeatures(root);
-  const discovered = discovery.features.find((candidate) => candidate.name === name);
+  const discovered = dependencies.features.find((candidate) => candidate.name === name);
   if (!discovered) {
     return { ok: false, message: `Unknown feature "${name}".` };
   }
@@ -179,7 +181,7 @@ function assembleContextPack(
   const web = prefixOwnedFiles(discovered.directory, feature.webEntrypoints);
   const tests = prefixOwnedFiles(discovered.directory, feature.tests);
 
-  const diagnostics = analyzeArchitecture(root)
+  const diagnostics = analyzeArchitecture(root, dependencies)
     .issues.filter((issue) => ownedByFeature(issue.file, directory));
 
   const seen = new Set<string>();

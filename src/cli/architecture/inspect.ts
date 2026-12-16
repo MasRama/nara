@@ -1,7 +1,11 @@
 import path from 'node:path';
 import { boundaryExportNames, boundaryExportsForFeature, discoverExportedNames } from './discover-boundary-exports';
-import { discoverFeatureDependencies } from './discover-dependencies';
-import { discoverFeatureIntegrations, type FeatureIntegrationFacts } from './discover-integrations';
+import { discoverFeatureDependencies, type DependencyDiscovery } from './discover-dependencies';
+import {
+  discoverFeatureIntegrations,
+  type FeatureIntegrationFacts,
+  type FeatureIntegrationFactsByFeature,
+} from './discover-integrations';
 import type { BoundaryExportEvidenceByBoundary } from './discover-boundary-exports';
 import type { FeatureImportEvidence } from './discover-import-evidence';
 
@@ -33,8 +37,17 @@ function normalizedFiles(files: string[], directory: string): string[] {
     .sort();
 }
 
-export function inspectFeature(name: string, root = process.cwd()): InspectFeatureResult {
-  const discovery = discoverFeatureDependencies(root);
+export interface InspectFeaturePrecomputed {
+  dependencies?: DependencyDiscovery;
+  integrations?: FeatureIntegrationFactsByFeature;
+}
+
+export function inspectFeature(
+  name: string,
+  root = process.cwd(),
+  precomputed?: InspectFeaturePrecomputed,
+): InspectFeatureResult {
+  const discovery = precomputed?.dependencies ?? discoverFeatureDependencies(root);
   const feature = discovery.features.find((candidate) => candidate.name === name);
   if (!feature) {
     const available = discovery.features.map((candidate) => candidate.name).join(', ') || 'none';
@@ -59,7 +72,8 @@ export function inspectFeature(name: string, root = process.cwd()): InspectFeatu
         evidence.to === name && evidence.precision === 'symbol' && evidence.boundary !== undefined,
     )
     .map((evidence) => ({ ...evidence }));
-  const integrations = discoverFeatureIntegrations(root)[name] ?? {
+  const allIntegrations = precomputed?.integrations ?? discoverFeatureIntegrations(root, discovery);
+  const integrations = allIntegrations[name] ?? {
     applicationImports: [],
     serverRoutes: [],
     webRoutes: [],

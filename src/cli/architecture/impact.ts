@@ -1,4 +1,4 @@
-import { discoverFeatureDependencies } from './discover-dependencies';
+import { discoverFeatureDependencies, type DependencyDiscovery } from './discover-dependencies';
 import type { FeatureImportEvidence } from './discover-import-evidence';
 
 export interface FeatureImpact {
@@ -13,8 +13,11 @@ export type FeatureImpactResult =
   | { ok: true; impact: FeatureImpact }
   | { ok: false; message: string };
 
-export function inspectFeatureImpact(name: string, root = process.cwd()): FeatureImpactResult {
-  const discovery = discoverFeatureDependencies(root);
+export function inspectFeatureImpact(
+  name: string,
+  root = process.cwd(),
+  discovery: DependencyDiscovery = discoverFeatureDependencies(root),
+): FeatureImpactResult {
   if (!discovery.features.some((feature) => feature.name === name)) {
     const available = discovery.features.map((feature) => feature.name).join(', ') || 'none';
     return {

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import { defaultComposeFunction, defaultRouteArray, sourceFileHasSyntaxErrors } from '../composition/assembly';
-import { discoverFeatures } from './discover-features';
+import { discoverFeatures, type FeatureDiscovery } from './discover-features';
 import { featureReferenceFromSpecifier, type FeatureBoundary } from './discover-import-evidence';
 export interface ApplicationFeatureImport {
   feature: string;
@@ -848,8 +848,10 @@ function sortFacts(facts: FeatureIntegrationFactsByFeature): void {
   }
 }
 
-export function discoverFeatureIntegrations(root = process.cwd()): FeatureIntegrationFactsByFeature {
-  const discovery = discoverFeatures(root);
+export function discoverFeatureIntegrations(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(root),
+): FeatureIntegrationFactsByFeature {
   const facts: FeatureIntegrationFactsByFeature = {};
   const knownFeatures = new Set(discovery.features.map((feature) => feature.name));
   for (const feature of [...discovery.features].sort((left, right) => left.name.localeCompare(right.name))) {

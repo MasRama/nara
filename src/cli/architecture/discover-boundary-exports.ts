@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { discoverFeatures } from './discover-features';
+import { discoverFeatures, type FeatureDiscovery } from './discover-features';
 import type { FeatureBoundary } from './discover-import-evidence';
 
 export type BoundaryExportKind = 'local' | 'named-reexport' | 'default' | 'export-all';
@@ -49,7 +49,7 @@ function bindingNames(name: ts.BindingName): string[] {
 }
 
 function collectParsedBoundaryExports(file: string): ParsedBoundaryExport[] {
-  const sourceFile = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  const sourceFile = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, false);
   const exports: ParsedBoundaryExport[] = [];
 
   const add = (value: ParsedBoundaryExport): void => {
@@ -177,10 +177,12 @@ function relativePath(root: string, file: string): string {
   return path.relative(root, file).replaceAll(path.sep, '/');
 }
 
-export function discoverBoundaryExportEvidence(root = process.cwd()): BoundaryExportEvidence[] {
+export function discoverBoundaryExportEvidence(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(path.resolve(root)),
+): BoundaryExportEvidence[] {
   const resolvedRoot = path.resolve(root);
   const evidence: BoundaryExportEvidence[] = [];
-  const discovery = discoverFeatures(resolvedRoot);
 
   for (const feature of [...discovery.features].sort((left, right) => left.name.localeCompare(right.name))) {
     const boundaries: FeatureBoundary[] = ['public'];

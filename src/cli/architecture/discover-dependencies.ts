@@ -20,10 +20,12 @@ export type { FeatureBoundary, FeatureReference } from './discover-import-eviden
 export { featureReferenceFromSpecifier } from './discover-import-evidence';
 
 
-export function discoverFeatureDependencies(root = process.cwd()): DependencyDiscovery {
-  const discovery = discoverFeatures(root);
-  const importEvidence = discoverFeatureImportEvidence(root);
-  const boundaryExports = discoverBoundaryExportEvidence(root);
+export function discoverFeatureDependencies(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(root),
+): DependencyDiscovery {
+  const importEvidence = discoverFeatureImportEvidence(root, discovery);
+  const boundaryExports = discoverBoundaryExportEvidence(root, discovery);
   const edges = new Map<string, FeatureDependency>();
 
   for (const evidence of importEvidence) {
