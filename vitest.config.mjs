@@ -6,6 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const r = (p) => path.resolve(fileURLToPath(new URL('.', import.meta.url)), p);
 
+// A git hook (pre-commit, pre-push) exports GIT_DIR, GIT_INDEX_FILE and
+// friends. Tests that build throwaway repositories in a temp directory would
+// otherwise run git against the repository being pushed. Workers inherit this.
+for (const name of Object.keys(process.env)) {
+  if (/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|PREFIX|NAMESPACE|QUARANTINE_PATH)$/.test(name)) {
+    delete process.env[name];
+  }
+}
+
 /**
  * Small files like `frontend-build.test.ts` (1.2 KB) and `vite-topology.test.ts`
  * (3.7 KB) are among the longest-running tests; sorting by file size pushes them
@@ -68,6 +77,7 @@ const INTEGRATION_BROWSER_TESTS = [
 const HEAVY_TESTS = [
   'tests/v3/bootstrap-admin.test.ts',
   'tests/v3/database-lifecycle.test.ts',
+  'tests/v3/git-hook-env.test.ts',
   'src/cli/evolution/transition-executable.test.ts',
 ];
 
