@@ -1,12 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import {
-  collectStaticModuleSpecifiers,
+  collectCandidateModuleSpecifiers,
   discoverFeatureImportEvidence,
   featureReferenceFromSpecifier,
   isBrowserFeatureSpecifier,
+  type FeatureImportEvidence,
 } from './discover-import-evidence';
-import { discoverFeatures } from './discover-features';
+import { discoverFeatures, type FeatureDiscovery } from './discover-features';
 
 export interface BoundaryViolation {
   code: 'CROSS_FEATURE_INTERNAL_IMPORT';
@@ -63,10 +64,13 @@ function publicBoundarySuggestion(specifier: string, targetFeature: string): str
   return `Import the ${interfaceName} from "@/features/${targetFeature}${boundary}" instead of "${specifier}".`;
 }
 
-export function detectCrossFeatureInternalImports(root = process.cwd()): BoundaryViolation[] {
+export function detectCrossFeatureInternalImports(
+  root = process.cwd(),
+  importEvidence: readonly FeatureImportEvidence[] = discoverFeatureImportEvidence(root),
+): BoundaryViolation[] {
   const violations: BoundaryViolation[] = [];
 
-  for (const evidence of discoverFeatureImportEvidence(root)) {
+  for (const evidence of importEvidence) {
     if (!evidence.usesInternalPath) {
       continue;
     }
@@ -92,15 +96,21 @@ export function detectCrossFeatureInternalImports(root = process.cwd()): Boundar
   );
 }
 
-export function detectApplicationFeatureInternalImports(root = process.cwd()): ApplicationBoundaryViolation[] {
-  const knownFeatures = new Set(discoverFeatures(root).features.map((feature) => feature.name));
+export function detectApplicationFeatureInternalImports(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(root),
+): ApplicationBoundaryViolation[] {
+  const knownFeatures = new Set(discovery.features.map((feature) => feature.name));
   const applicationRoot = path.resolve(root, 'src', 'app');
   const violations: ApplicationBoundaryViolation[] = [];
 
   for (const sourceFile of collectSourceFiles(applicationRoot)) {
     let specifiers: string[];
     try {
-      specifiers = collectStaticModuleSpecifiers(sourceFile);
+      specifiers = collectCandidateModuleSpecifiers(sourceFile, (specifier) => {
+        const reference = featureReferenceFromSpecifier(specifier, sourceFile, root);
+        return reference !== undefined && knownFeatures.has(reference.name) && reference.usesInternalPath;
+      });
     } catch {
       continue;
     }

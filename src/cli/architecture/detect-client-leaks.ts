@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { discoverFeatures } from './discover-features';
+import { discoverFeatures, type FeatureDiscovery } from './discover-features';
 
 export interface ServerClientLeak {
   code: 'SERVER_CLIENT_LEAK';
@@ -17,8 +17,8 @@ interface ClientImport {
   typeOnly: boolean;
 }
 
-function collectImports(file: string): ClientImport[] {
-  const sourceFile = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+function collectImportsFromSource(file: string, source: string): ClientImport[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
   const imports: ClientImport[] = [];
 
   function addImport(moduleSpecifier: ts.StringLiteral, typeOnly: boolean): void {
@@ -94,8 +94,10 @@ function builtinServerModule(specifier: string): boolean {
   return specifier.startsWith('node:') || ['better-sqlite3', 'pino', 'pino-roll', '@hono/node-server'].includes(specifier);
 }
 
-export function detectServerClientLeaks(root = process.cwd()): ServerClientLeak[] {
-  const discovery = discoverFeatures(root);
+export function detectServerClientLeaks(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(root),
+): ServerClientLeak[] {
   const leaks: ServerClientLeak[] = [];
 
   for (const feature of discovery.features) {
@@ -103,9 +105,27 @@ export function detectServerClientLeaks(root = process.cwd()): ServerClientLeak[
       (file) => file.startsWith(`web${path.sep}`) && /\.(?:cts|mts|ts|tsx)$/.test(file),
     )) {
       const absoluteFile = path.resolve(root, feature.directory, relativeFile);
+      let source: string;
+      try {
+        source = readFileSync(absoluteFile, 'utf8');
+      } catch {
+        continue;
+      }
+
+      const pre = ts.preProcessFile(source, true, true);
+      const hasCandidateLeak = pre.importedFiles.some(
+        (entry) =>
+          resolvesInsideServer(entry.fileName, absoluteFile, root) ||
+          sharedServerModule(entry.fileName, absoluteFile, root) !== undefined ||
+          builtinServerModule(entry.fileName),
+      );
+      if (!hasCandidateLeak) {
+        continue;
+      }
+
       let imports: ClientImport[];
       try {
-        imports = collectImports(absoluteFile);
+        imports = collectImportsFromSource(absoluteFile, source);
       } catch {
         continue;
       }

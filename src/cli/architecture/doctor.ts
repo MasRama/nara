@@ -4,7 +4,7 @@ import {
 } from './validate-boundaries';
 import { detectFeatureDependencyCycles } from './detect-cycles';
 import { detectServerClientLeaks } from './detect-client-leaks';
-import { discoverFeatures } from './discover-features';
+import { discoverFeatureDependencies, type DependencyDiscovery } from './discover-dependencies';
 
 export type DoctorIssueCode =
   | 'INVALID_FEATURE_SHAPE'
@@ -27,9 +27,11 @@ export interface DoctorReport {
   issues: DoctorIssue[];
 }
 
-export function analyzeArchitecture(root = process.cwd()): DoctorReport {
-  const discovery = discoverFeatures(root);
-  const issues: DoctorIssue[] = discovery.malformed.map((entry) => ({
+export function analyzeArchitecture(
+  root = process.cwd(),
+  dependencies: DependencyDiscovery = discoverFeatureDependencies(root),
+): DoctorReport {
+  const issues: DoctorIssue[] = dependencies.malformed.map((entry) => ({
     code: 'INVALID_FEATURE_SHAPE',
     message: `Feature entry "${entry.name}" is malformed: ${entry.reason}.`,
     file: entry.directory,
@@ -38,7 +40,7 @@ export function analyzeArchitecture(root = process.cwd()): DoctorReport {
     suggestion: 'Create a lowercase feature directory with a public index.ts file.',
   }));
 
-  for (const violation of detectCrossFeatureInternalImports(root)) {
+  for (const violation of detectCrossFeatureInternalImports(root, dependencies.importEvidence)) {
     issues.push({
       code: violation.code,
       message: violation.message,
@@ -51,7 +53,7 @@ export function analyzeArchitecture(root = process.cwd()): DoctorReport {
       suggestion: violation.suggestion,
     });
   }
-  for (const violation of detectApplicationFeatureInternalImports(root)) {
+  for (const violation of detectApplicationFeatureInternalImports(root, dependencies)) {
     issues.push({
       code: violation.code,
       message: violation.message,
@@ -62,7 +64,7 @@ export function analyzeArchitecture(root = process.cwd()): DoctorReport {
     });
   }
 
-  for (const cycle of detectFeatureDependencyCycles(root)) {
+  for (const cycle of detectFeatureDependencyCycles(root, dependencies)) {
     issues.push({
       code: 'CIRCULAR_FEATURE_DEPENDENCY',
       message: `Circular feature dependency: ${cycle.path.join(' -> ')}.`,
@@ -73,7 +75,7 @@ export function analyzeArchitecture(root = process.cwd()): DoctorReport {
     });
   }
 
-  for (const leak of detectServerClientLeaks(root)) {
+  for (const leak of detectServerClientLeaks(root, dependencies)) {
     issues.push({
       code: leak.code,
       message: `${leak.reason}: ${leak.importSpecifier}.`,

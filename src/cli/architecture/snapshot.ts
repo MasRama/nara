@@ -51,12 +51,12 @@ export function captureArchitectureSnapshotWithIssues(root = process.cwd()): {
   issues: DoctorIssue[];
 } {
   const discovery = discoverFeatureDependencies(root);
-  const integrations = discoverFeatureIntegrations(root);
+  const integrations = discoverFeatureIntegrations(root, discovery);
   const names = discovery.features.map((feature) => feature.name).sort();
 
   const features: SnapshotFeature[] = names.map((name) => {
     const boundaryExports = boundaryExportsForFeature(discovery.boundaryExports, name);
-    const inspected = inspectFeature(name, root);
+    const inspected = inspectFeature(name, root, { dependencies: discovery, integrations });
     if (!inspected.ok) {
       return {
         name,
@@ -112,7 +112,7 @@ export function captureArchitectureSnapshotWithIssues(root = process.cwd()): {
     }))
     .sort((left, right) => left.from.localeCompare(right.from) || left.to.localeCompare(right.to));
 
-  const issues = analyzeArchitecture(root).issues;
+  const issues = analyzeArchitecture(root, discovery).issues;
   const diagnostics: SnapshotDiagnostic[] = issues
     .map((issue) => ({
       code: issue.code,

@@ -1,11 +1,13 @@
-import { discoverFeatureDependencies } from './discover-dependencies';
+import { discoverFeatureDependencies, type DependencyDiscovery } from './discover-dependencies';
 
 export interface FeatureDependencyCycle {
   path: string[];
 }
 
-export function detectFeatureDependencyCycles(root = process.cwd()): FeatureDependencyCycle[] {
-  const discovery = discoverFeatureDependencies(root);
+export function detectFeatureDependencyCycles(
+  root = process.cwd(),
+  discovery: DependencyDiscovery = discoverFeatureDependencies(root),
+): FeatureDependencyCycle[] {
   const adjacency: Record<string, string[]> = {};
 
   for (const feature of discovery.features) {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { discoverFeatures, type DiscoveredFeature } from './discover-features';
+import { discoverFeatures, type DiscoveredFeature, type FeatureDiscovery } from './discover-features';
 
 export type FeatureBoundary = 'public' | 'web';
 
@@ -143,8 +143,8 @@ function addParsedImport(imports: ParsedModuleImport[], value: ParsedModuleImpor
   imports.push(value);
 }
 
-function collectParsedImports(file: string): ParsedModuleImport[] {
-  const sourceFile = ts.createSourceFile(file, sourceForParsing(file), ts.ScriptTarget.Latest, true);
+function collectParsedImportsFromSource(file: string, source: string): ParsedModuleImport[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false);
   const imports: ParsedModuleImport[] = [];
 
   function visit(node: ts.Node): void {
@@ -247,7 +247,25 @@ function collectParsedImports(file: string): ParsedModuleImport[] {
 }
 
 export function collectStaticModuleSpecifiers(file: string): string[] {
-  return collectParsedImports(file).map(({ specifier }) => specifier);
+  return collectParsedImportsFromSource(file, sourceForParsing(file)).map(({ specifier }) => specifier);
+}
+
+/**
+ * Fast lexical pre-filter using TypeScript's own preprocessor: every static
+ * import, re-export, `require()`, and `import()` string literal appears in
+ * `importedFiles`. Callers can skip full AST parsing when no candidate
+ * specifier matches, and run the full AST parser when one does.
+ */
+export function collectCandidateModuleSpecifiers(
+  file: string,
+  predicate: (specifier: string) => boolean,
+): string[] {
+  const source = sourceForParsing(file);
+  const pre = ts.preProcessFile(source, true, true);
+  if (!pre.importedFiles.some((entry) => predicate(entry.fileName))) {
+    return [];
+  }
+  return collectParsedImportsFromSource(file, source).map(({ specifier }) => specifier);
 }
 
 function featureFiles(feature: DiscoveredFeature, root: string): string[] {
@@ -273,17 +291,35 @@ function compareEvidence(left: FeatureImportEvidence, right: FeatureImportEviden
   );
 }
 
-export function discoverFeatureImportEvidence(root = process.cwd()): FeatureImportEvidence[] {
+export function discoverFeatureImportEvidence(
+  root = process.cwd(),
+  discovery: FeatureDiscovery = discoverFeatures(path.resolve(root)),
+): FeatureImportEvidence[] {
   const resolvedRoot = path.resolve(root);
-  const discovery = discoverFeatures(resolvedRoot);
   const knownFeatures = new Set(discovery.features.map((feature) => feature.name));
   const evidence: FeatureImportEvidence[] = [];
 
   for (const feature of [...discovery.features].sort((left, right) => left.name.localeCompare(right.name))) {
     for (const file of featureFiles(feature, resolvedRoot)) {
+      let source: string;
+      try {
+        source = sourceForParsing(file);
+      } catch {
+        continue;
+      }
+
+      const pre = ts.preProcessFile(source, true, true);
+      const hasCandidateCrossFeatureImport = pre.importedFiles.some((entry) => {
+        const reference = featureReferenceFromSpecifier(entry.fileName, file, resolvedRoot);
+        return reference !== undefined && reference.name !== feature.name && knownFeatures.has(reference.name);
+      });
+      if (!hasCandidateCrossFeatureImport) {
+        continue;
+      }
+
       let imports: ParsedModuleImport[];
       try {
-        imports = collectParsedImports(file);
+        imports = collectParsedImportsFromSource(file, source);
       } catch {
         continue;
       }
