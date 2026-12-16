@@ -4,6 +4,7 @@ import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { app } from '../../../../app/server';
+import { getDatabase } from '../../../../shared/database';
 import { csrfHeaders, issueCsrf, mergeResponseCookies } from '../../../../shared/security/tests/helpers';
 
 const ONE_PIXEL_PNG = Buffer.from(
@@ -73,5 +74,13 @@ describe('users asset capability', () => {
     const response = await app.request('/api/assets/avatar', { method: 'POST', body: avatarForm() });
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({ code: 'CSRF_INVALID' });
+  });
+
+  it('resolves avatar assets by URL from an index', () => {
+    const plan = getDatabase()
+      .prepare('EXPLAIN QUERY PLAN SELECT * FROM assets WHERE url = ?')
+      .all('/api/assets/avatar/example.webp') as Array<{ detail: string }>;
+    const details = plan.map((step) => step.detail).join(' | ');
+    expect(details).toContain('idx_assets_url');
   });
 });

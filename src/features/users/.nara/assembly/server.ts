@@ -10,6 +10,7 @@ import {
   findAllRoles,
   getCurrentUser,
   getUserRoles,
+  getUserRolesForUsers,
   hashPassword,
   isAllowed,
   isDuplicateEmailError,
@@ -88,6 +89,11 @@ function createUsersServerHost(recordActivity?: UsersServerHost['recordActivity'
       findAllRoles().map((role) => ({ id: role.id, slug: role.slug, administrator: role.slug === ADMIN_ROLE_SLUG })),
 
     rolesForUser: (userId) => getUserRoles(userId).map((role) => role.slug),
+
+    rolesForUsers: (userIds) => {
+      const byUser = getUserRolesForUsers(userIds);
+      return new Map([...byUser.entries()].map(([userId, roles]) => [userId, roles.map((role) => role.slug)]));
+    },
 
     administrators: () => findAdministrators().map((user) => ({ id: user.id })),
     ...(recordActivity ? { recordActivity } : {}),

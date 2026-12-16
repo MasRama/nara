@@ -154,11 +154,14 @@ export function createUserRoutes(host: UsersServerHost) {
     const limit = normalizedQueryInteger(query.limit, 10, MAX_PAGE_SIZE);
     const search = query.search ?? '';
     const result = host.listAccounts(page, limit, search);
+    const batchedRoles = host.rolesForUsers?.(result.data.map((user) => user.id));
     return context.json({
       success: true as const,
       message: 'OK',
       data: {
-        users: result.data.map(withRoles),
+        users: batchedRoles
+          ? result.data.map((user) => ({ ...toProfile(user), roles: batchedRoles.get(user.id) ?? [] }))
+          : result.data.map(withRoles),
         total: result.total,
         page,
         limit,

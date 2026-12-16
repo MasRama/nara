@@ -65,6 +65,7 @@ export const findAdministrators = (): Array<{ id: string }> => [];
 export const findAllRoles = (): Array<{ id: string; slug: string }> => [];
 export const getCurrentUser = (): undefined => undefined;
 export const getUserRoles = (): Array<{ slug: string }> => [];
+export const getUserRolesForUsers = (): Map<string, Array<{ slug: string }>> => new Map();
 export const hashPassword = async (password: string): Promise<string> => password;
 export const isAllowed = (): boolean => false;
 export const isDuplicateEmailError = (): boolean => false;
@@ -152,6 +153,9 @@ describe('users feature assembly', () => {
     expect(existsSync(path.join(fixture, 'src/features/users/server/migrations/202610060001_provider_neutral_asset_storage.sql'))).toBe(
       true,
     );
+    expect(existsSync(path.join(fixture, 'src/features/users/server/migrations/202612160002_index_assets_url.sql'))).toBe(
+      true,
+    );
     expect(existsSync(path.join(fixture, 'src/features/users/server/migrations/202609030001_create_users.sql'))).toBe(
       false,
     );
@@ -218,6 +222,7 @@ describe('users feature assembly', () => {
       '202609030007_create_assets.sql',
       '202609030008_assets_owner_reference.sql',
       '202610060001_provider_neutral_asset_storage.sql',
+      '202612160002_index_assets_url.sql',
     ]);
   });
 

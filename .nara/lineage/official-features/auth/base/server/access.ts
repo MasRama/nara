@@ -150,6 +150,26 @@ export function getRolePermissions(roleId: string): Permission[] {
     .all(roleId) as Permission[];
 }
 
+export function getPermissionsForRoles(roleIds: string[]): Map<string, Permission[]> {
+  const uniqueIds = [...new Set(roleIds)];
+  const permissions = new Map<string, Permission[]>(uniqueIds.map((roleId) => [roleId, []]));
+  if (uniqueIds.length === 0) return permissions;
+  const placeholders = uniqueIds.map(() => '?').join(', ');
+  const rows = getDatabase()
+    .prepare(
+      `SELECT rp.role_id, p.id, p.name, p.slug, p.resource, p.action, p.description, p.created_at, p.updated_at
+       FROM permissions p
+       INNER JOIN role_permissions rp ON p.id = rp.permission_id
+       WHERE rp.role_id IN (${placeholders})
+       ORDER BY p.resource ASC, p.action ASC`,
+    )
+    .all(...uniqueIds) as Array<Permission & { role_id: string }>;
+  for (const { role_id: roleId, ...permission } of rows) {
+    permissions.get(roleId)?.push(permission);
+  }
+  return permissions;
+}
+
 export function getUserRoles(userId: string): Role[] {
   return getDatabase()
     .prepare(
@@ -160,6 +180,26 @@ export function getUserRoles(userId: string): Role[] {
        ORDER BY r.created_at ASC`,
     )
     .all(userId) as Role[];
+}
+
+export function getUserRolesForUsers(userIds: string[]): Map<string, Role[]> {
+  const uniqueIds = [...new Set(userIds)];
+  const roles = new Map<string, Role[]>(uniqueIds.map((userId) => [userId, []]));
+  if (uniqueIds.length === 0) return roles;
+  const placeholders = uniqueIds.map(() => '?').join(', ');
+  const rows = getDatabase()
+    .prepare(
+      `SELECT ur.user_id, r.id, r.name, r.slug, r.description, r.revision, r.created_at, r.updated_at
+       FROM roles r
+       INNER JOIN user_roles ur ON r.id = ur.role_id
+       WHERE ur.user_id IN (${placeholders})
+       ORDER BY r.created_at ASC`,
+    )
+    .all(...uniqueIds) as Array<Role & { user_id: string }>;
+  for (const { user_id: userId, ...role } of rows) {
+    roles.get(userId)?.push(role);
+  }
+  return roles;
 }
 
 export function getUserPermissions(userId: string): Permission[] {
@@ -262,12 +302,15 @@ export function syncUserRoles(userId: string, roleIds: string[]): void {
 
 /** Accounts holding the admin role, earliest first. */
 export function findAdministrators(): AccessUser[] {
+  // CROSS JOIN keeps SQLite starting from the admin role through the covering
+  // user_roles(role_id, user_id) index instead of scanning every user row to
+  // satisfy ORDER BY u.created_at.
   return getDatabase()
     .prepare(
       `SELECT u.id, u.name, u.email
-       FROM users u
-       INNER JOIN user_roles ur ON u.id = ur.user_id
-       INNER JOIN roles r ON r.id = ur.role_id
+       FROM roles r
+       CROSS JOIN user_roles ur ON ur.role_id = r.id
+       INNER JOIN users u ON u.id = ur.user_id
        WHERE r.slug = ?
        ORDER BY u.created_at ASC`,
     )
