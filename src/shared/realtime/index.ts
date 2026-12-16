@@ -66,6 +66,11 @@ export function liveTopics(): Topic[] {
   return [...topics.values()];
 }
 
+/** Deterministic test cleanup: removes test-only topics from the process registry. */
+export function forgetLiveTopicsForTests(names: Iterable<string>): void {
+  for (const name of names) topics.delete(name);
+}
+
 interface Connection {
   readonly listener: Listener;
   /** Whether the listener meets the rule now; asked on every publication. */

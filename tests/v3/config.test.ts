@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { environmentVariables, parseEnv, readFeatureEnv } from '../../src/shared/config';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { environmentVariables, forgetFeatureEnvForTests, parseEnv, readFeatureEnv } from '../../src/shared/config';
 
 describe('v3 configuration', () => {
   it('preserves development defaults', () => {
@@ -76,6 +76,10 @@ describe('v3 configuration', () => {
 describe('feature-owned environment', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  afterAll(() => {
+    forgetFeatureEnvForTests(['DEMO_LIMIT', 'DEMO_LABEL', 'SHARED_SETTING']);
   });
 
   it('parses the variables a Feature owns and records the owner', () => {

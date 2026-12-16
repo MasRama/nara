@@ -50,7 +50,7 @@ async function waitForVite(): Promise<void> {
     if (Date.now() > deadline) {
       throw new Error(`Vite did not serve ${viteUrl}/health within 90 seconds.\n${viteOutput}`);
     }
-    await delay(250);
+    await delay(25);
   }
 }
 

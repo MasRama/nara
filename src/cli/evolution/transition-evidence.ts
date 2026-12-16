@@ -497,7 +497,8 @@ export function evaluateTransitionEvidence(context: EvidenceContext): Transition
         limitations: ['Application-owned behavioral evidence is unavailable.'],
       });
     } else if (tests && tests.length > 0) {
-      pendingJobs.push({ kind: 'app-tests', ...resolveBinCommand(appCandidateRoot, 'vitest', ['run', ...tests]) });
+      const vitestArgs = tests.length === 1 ? ['run', '--maxWorkers=1', ...tests] : ['run', ...tests];
+      pendingJobs.push({ kind: 'app-tests', ...resolveBinCommand(appCandidateRoot, 'vitest', vitestArgs) });
     } else {
       pendingJobs.push({
         kind: 'app-tests',

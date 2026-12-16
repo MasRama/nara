@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import {
   closeEventStreams,
   createEventStream,
+  forgetLiveTopicsForTests,
   liveTopic,
   liveTopics,
   openEventStreamCount,
@@ -48,6 +49,10 @@ afterEach(() => {
   closeEventStreams();
   signedIn.clear();
   granted.clear();
+});
+
+afterAll(() => {
+  forgetLiveTopicsForTests([billingChanged.name, invoicesExported.name]);
 });
 
 describe('live update hub', () => {
