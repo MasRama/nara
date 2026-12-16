@@ -11,7 +11,13 @@ import {
   updateAccount,
   updateAccountWithRoles,
 } from '../server/accounts';
-import { createRole } from '../server/access';
+import {
+  createRole,
+  createRoleWithPermissions,
+  findAllPermissions,
+  getPermissionsForRoles,
+  getUserRolesForUsers,
+} from '../server/access';
 import { startSession } from '../server/service';
 
 function uniqueEmail(): string {
@@ -61,6 +67,70 @@ describe('auth account directory', () => {
     const details = plan.map((step) => step.detail).join(' | ');
     expect(details).toContain('USING INDEX');
     expect(details).not.toContain('TEMP B-TREE');
+  });
+
+  it('indexes role-driven lookups, case-insensitive emails, and per-user two-factor challenges', () => {
+    const database = getDatabase();
+    const explain = (sql: string, ...args: unknown[]) =>
+      (database.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as Array<{ detail: string }>)
+        .map((step) => step.detail)
+        .join(' | ');
+
+    expect(explain('SELECT 1 FROM users WHERE lower(email) = lower(?)', 'ada@example.com')).toContain(
+      'idx_users_lower_email',
+    );
+    expect(explain('SELECT role_id, COUNT(*) FROM user_roles WHERE role_id IN (?, ?) GROUP BY role_id', 'a', 'b')).toContain(
+      'idx_user_roles_role_id',
+    );
+    expect(
+      explain(
+        `SELECT u.id, u.name, u.email
+         FROM roles r
+         CROSS JOIN user_roles ur ON ur.role_id = r.id
+         INNER JOIN users u ON u.id = ur.user_id
+         WHERE r.slug = ?
+         ORDER BY u.created_at ASC`,
+        'admin',
+      ),
+    ).toContain('idx_user_roles_role_id');
+    expect(explain('DELETE FROM two_factor_challenges WHERE user_id = ?', 'u-1')).toContain(
+      'idx_two_factor_challenges_user_id',
+    );
+  });
+
+  it('batches role and permission lookups without dropping empty entries', () => {
+    const permissions = findAllPermissions();
+    expect(permissions.length).toBeGreaterThan(0);
+    const firstRole = createRoleWithPermissions(
+      { id: randomUUID(), name: `Batch A ${randomUUID()}`, slug: `batch-a-${randomUUID()}`, description: null },
+      [permissions[0]!.id],
+    );
+    const emptyRole = createRole({
+      id: randomUUID(),
+      name: `Batch B ${randomUUID()}`,
+      slug: `batch-b-${randomUUID()}`,
+      description: null,
+    });
+    const withRole = createAccountWithRoles(
+      { id: randomUUID(), name: 'With Role', email: uniqueEmail(), passwordHash: 'hash' },
+      [firstRole.id],
+    );
+    const withoutRole = createAccount({
+      id: randomUUID(),
+      name: 'Without Role',
+      email: uniqueEmail(),
+      passwordHash: 'hash',
+    });
+
+    expect(getUserRolesForUsers([]).size).toBe(0);
+    const rolesByUser = getUserRolesForUsers([withRole.id, withoutRole.id, withRole.id]);
+    expect(rolesByUser.get(withRole.id)?.map((role) => role.id)).toEqual([firstRole.id]);
+    expect(rolesByUser.get(withoutRole.id)).toEqual([]);
+
+    expect(getPermissionsForRoles([]).size).toBe(0);
+    const permissionsByRole = getPermissionsForRoles([firstRole.id, emptyRole.id, firstRole.id]);
+    expect(permissionsByRole.get(firstRole.id)?.map((permission) => permission.id)).toEqual([permissions[0]!.id]);
+    expect(permissionsByRole.get(emptyRole.id)).toEqual([]);
   });
 
 

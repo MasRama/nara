@@ -89,6 +89,8 @@ export interface UsersAuthorizationHost {
   availableRoles(): UsersRoleRef[];
   /** Slugs of the roles the account holds. */
   rolesForUser(userId: string): string[];
+  /** Batched lookup of role slugs for a page of accounts; falls back to `rolesForUser` when omitted. */
+  rolesForUsers?(userIds: string[]): Map<string, string[]>;
   /** Every account holding an administrator role. */
   administrators(): Array<{ id: string }>;
 }

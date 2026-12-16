@@ -101,7 +101,13 @@ export function describeUsersHost(provider: string, setup: () => UsersHostFixtur
     it('gives an account exactly the roles it is created or updated with', async () => {
       const role = administratorRole();
       const created = await account({ roleIds: [role.id] });
+      const plain = await account();
       expect(host.rolesForUser(created.id)).toEqual([role.slug]);
+      if (host.rolesForUsers) {
+        const batched = host.rolesForUsers([created.id, plain.id]);
+        expect(batched.get(created.id)).toEqual([role.slug]);
+        expect(batched.get(plain.id)).toEqual([]);
+      }
 
       host.updateAccount(created.id, {}, { roleIds: [] });
       expect(host.rolesForUser(created.id)).toEqual([]);

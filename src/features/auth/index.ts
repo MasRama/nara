@@ -52,6 +52,7 @@ export {
   findAllPermissions,
   findAllRoles,
   getUserRoles,
+  getUserRolesForUsers,
   getUsersWithRole,
   hasPermission,
   isAdmin,

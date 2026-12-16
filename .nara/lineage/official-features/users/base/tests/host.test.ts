@@ -115,6 +115,7 @@ describe('official users host requirements', () => {
       '202609030007_create_assets.sql',
       '202609030008_assets_owner_reference.sql',
       '202610060001_provider_neutral_asset_storage.sql',
+      '202612160002_index_assets_url.sql',
     ]);
   });
 

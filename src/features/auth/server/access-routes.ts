@@ -25,6 +25,7 @@ import {
   findAllPermissions,
   findAllRoles,
   findRoleById,
+  getPermissionsForRoles,
   getRolePermissions,
   getUserCountsForRoles,
   isAdmin,
@@ -44,13 +45,13 @@ function uniqueConstraint(error: unknown): boolean {
 }
 
 // Responses map rows field by field so storage columns never reach the API by accident.
-function toRoleData(role: Role, userCount: number): RoleData {
+function toRoleData(role: Role, userCount: number, permissions: readonly Permission[] = getRolePermissions(role.id)): RoleData {
   return {
     id: role.id,
     name: role.name,
     slug: role.slug,
     description: role.description,
-    permissions: getRolePermissions(role.id).map((permission) => permission.slug),
+    permissions: permissions.map((permission) => permission.slug),
     userCount,
     revision: role.revision,
   };
@@ -98,12 +99,14 @@ function unknownPermissions(context: Context, slugs: string[]) {
 
 const listRolesHandler = (context: Context) => {
   const roles = findAllRoles();
-  const counts = getUserCountsForRoles(roles.map((role) => role.id));
+  const roleIds = roles.map((role) => role.id);
+  const counts = getUserCountsForRoles(roleIds);
+  const permissions = getPermissionsForRoles(roleIds);
   return context.json({
     success: true as const,
     message: 'OK',
     data: {
-      roles: roles.map((role) => toRoleData(role, counts.get(role.id) ?? 0)),
+      roles: roles.map((role) => toRoleData(role, counts.get(role.id) ?? 0, permissions.get(role.id) ?? [])),
     },
   } satisfies RolesResponseSuccess);
 };
