@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.5.1](https://github.com/MasRama/nara/compare/v3.5.0...v3.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* batch git ref materialization and share architecture discovery passes ([#31](https://github.com/MasRama/nara/issues/31)) ([4ee6520](https://github.com/MasRama/nara/commit/4ee6520e32f22edd9e3160b0733b7edaa070f23e))
+* index role, email, and asset lookups and batch list queries ([#32](https://github.com/MasRama/nara/issues/32)) ([c815afc](https://github.com/MasRama/nara/commit/c815afcb163ed0262e63fba299ac307006fc236e))
+* list accounts from a created_at index instead of sorting every row ([#29](https://github.com/MasRama/nara/issues/29)) ([0ff892b](https://github.com/MasRama/nara/commit/0ff892bc76717f80eb640f4f200fbb89ed475556))
+
+
+### Performance Improvements
+
+* build server and CLI in parallel with Vite/Rolldown and parallelize checks ([#33](https://github.com/MasRama/nara/issues/33)) ([623de49](https://github.com/MasRama/nara/commit/623de4970447d322d90ff54af70c5abb28b801e3))
+* parallelize transition evidence, tune Vitest isolation, and remove test sleeps ([#34](https://github.com/MasRama/nara/issues/34)) ([622037a](https://github.com/MasRama/nara/commit/622037aa0eeccb2e17c019c9af530a47dfda04c5))
+
 ## [3.5.0](https://github.com/MasRama/nara/compare/v3.4.0...v3.5.0) (2026-11-13)
 
 
