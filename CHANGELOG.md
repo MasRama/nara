@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.2](https://github.com/MasRama/nara/compare/v3.5.1...v3.5.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **test:** keep git fixtures away from the repository running a hook ([#35](https://github.com/MasRama/nara/issues/35)) ([212b8d0](https://github.com/MasRama/nara/commit/212b8d0482b332c4cf3a194b155692d28f9e615b))
+
 ## [3.5.1](https://github.com/MasRama/nara/compare/v3.5.0...v3.5.1) (2026-12-16)
 
 
