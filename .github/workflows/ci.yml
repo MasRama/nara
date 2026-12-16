@@ -58,7 +58,7 @@ jobs:
 
       - name: Full main tests
         if: github.event_name == 'push'
-        run: npm run check:frontend && npm test
+        run: node scripts/run-parallel.mjs lint check:frontend test
 
       - name: Heavy tests
         if: github.event_name == 'push'
